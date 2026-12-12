@@ -1,3 +1,4 @@
+#include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "espnow.h"
 #include "stick.h"
@@ -176,6 +177,8 @@ static uint16_t map_stick_throttle(float value)
     return 1000 + (uint16_t)(value * 1000.0f);
 }
 
+#define ADC_MAX               4095.0f
+
 void rclink_send(void *arg)
 {
     rclink_channels_t rc_channels = {
@@ -184,14 +187,23 @@ void rclink_send(void *arg)
 
     while (1)
     {
-        rc_channels.ch[0] = map_stick_centered(read_roll());
-        rc_channels.ch[1] = map_stick_centered(read_pitch());
-        rc_channels.ch[2] = map_stick_throttle(read_throttle());
-        rc_channels.ch[3] = map_stick_centered(read_yaw());
+        // Normalizzazione da 0..4095 a 0.0f..1.0f
+        float roll_norm     = (float)read_roll()     / ADC_MAX;
+        float pitch_norm    = (float)read_pitch()    / ADC_MAX;
+        float throttle_norm = (float)read_throttle() / ADC_MAX;
+        float yaw_norm      = (float)read_yaw()      / ADC_MAX;
 
+        rc_channels.ch[0] = map_stick_centered(roll_norm);
+        rc_channels.ch[1] = map_stick_centered(pitch_norm);
+        rc_channels.ch[2] = map_stick_throttle(throttle_norm);
+        rc_channels.ch[3] = map_stick_centered(yaw_norm);
+
+        // Log corretto (rimosso xTaskGetTickCount() di troppo, ESP_LOGI stampa già il timestamp)
+        ESP_LOGI(TAG, "Throttle: %d | Roll: %d | Pitch: %d | Yaw: %d", rc_channels.ch[2], rc_channels.ch[0], rc_channels.ch[1], rc_channels.ch[3]);
+        
         rclink_set_channels(&rc_channels);
         rclink_update();
 
-        vTaskDelay(pdMS_TO_TICKS(5));
+        vTaskDelay(pdMS_TO_TICKS(5)); // 200 Hz
     }
 }
