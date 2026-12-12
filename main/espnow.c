@@ -1,6 +1,7 @@
 #include "freertos/FreeRTOS.h"
 #include "espnow.h"
 #include "stick.h"
+#include "rclink.h"
 
 #define TAG "ESPNOW"
 
@@ -150,5 +151,47 @@ void test_func(void *arg)
         ESP_LOGI(TAG, "[%lu] Throttle: %f Roll: %f Pitch: %f Yaw: %f", read_throttle(), read_roll(), read_pitch(), read_yaw());
         // ESP_LOGI(TAG, "Throttle : %f", read_throttle());
         vTaskDelay(pdMS_TO_TICKS(SEND_PERIOD_MS));
+    }
+}
+
+// Helper per assi centrati (Roll, Pitch, Yaw): 0.0..1.0 -> 1000..2000 con deadband al centro
+static uint16_t map_stick_centered(float value)
+{
+    if (value < 0.0f) value = 0.0f;
+    if (value > 1.0f) value = 1.0f;
+
+    if (value > 0.48f && value < 0.52f) {
+        return 1500;
+    }
+
+    return 1000 + (uint16_t)(value * 1000.0f);
+}
+
+// Helper per il gas (Throttle): 0.0..1.0 -> 1000..2000 con deadband in basso
+static uint16_t map_stick_throttle(float value)
+{
+    if (value < 0.05f) return 1000;
+    if (value > 1.0f)  return 2000;
+
+    return 1000 + (uint16_t)(value * 1000.0f);
+}
+
+void rclink_send(void *arg)
+{
+    rclink_channels_t rc_channels = {
+        .ch = {1500, 1500, 1000, 1500, 1000, 1000, 1000, 1000}
+    };
+
+    while (1)
+    {
+        rc_channels.ch[0] = map_stick_centered(read_roll());
+        rc_channels.ch[1] = map_stick_centered(read_pitch());
+        rc_channels.ch[2] = map_stick_throttle(read_throttle());
+        rc_channels.ch[3] = map_stick_centered(read_yaw());
+
+        rclink_set_channels(&rc_channels);
+        rclink_update();
+
+        vTaskDelay(pdMS_TO_TICKS(5));
     }
 }

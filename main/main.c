@@ -32,14 +32,9 @@ void app_main(void)
     //     NULL
     // );
 
-    // while(true){
-    //     ESP_LOGI(TAG, "test");
-    //     vTaskDelay(pdMS_TO_TICKS(1000));  // = 1 secondo, indipendentemente dal tick rate   
-    // }   
-    
     xTaskCreate(
-        test_func,
-        "test_func",
+        rclink_send,
+        "rclink_send",
         4096,
         NULL,
         5,

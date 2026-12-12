@@ -40,3 +40,5 @@ float clamp(float value);
 void espnow_send_data(void *arg);
 
 void test_func(void *arg);
+
+void rclink_send(void *arg);
